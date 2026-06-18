@@ -1,0 +1,173 @@
+# Django
+*.log
+*.pot
+*.pyc
+__pycache__/
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Environment
+.env
+.env.local
+.env.*.local
+venv/
+.venv/
+env/
+ENV/
+*.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Media and Static
+uploads/*
+!uploads/.gitkeep
+static_root/
+staticfiles/
+media/
+*.upload
+
+# Python
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Testing
+.pytest_cache/
+.coverage
+*.h5
+*.pb
+*.pth
+*.ckpt
+*.pkl
+*.pickle
+.deepface/
+gdown/
+weights/
+models/
+checkpoints/
+
+# Large datasets - exclude training data
+fer2013_data/
+datasets/
+data/
+*.csv
+tf_cache/
+torch_cacheon_resnet18_model.pth
+.deepface/
+gdown/
+weights/
+
+# Logs directory
+logs/*.log
+!logs/.gitkeep
+
+
+# Security - sensitive files
+*.pem
+*.key
+*.cert
+*.crt
+id_rsa*
+*.ppk
+
+# Database dumps
+*.sql
+*.dump
+*.sqlite
+
+# Node modules (if you add any frontend tooling)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+*.ipynb
+
+# Documentation builds
+docs/_build/
+site/
+
+# macOS
+*.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+desktop.ini
+$RECYCLE.BIN/
+
+# Project specific
+PROJECT_REPORT.pdf
+PROJECT_REPORT.md
+QUICK_REFERENCE.md
+screenshots/
+*.zip
+*.tar.gz
+*.rar
+
+# Documentation (keep README.md)
+docs/*.pdf
+*.docx
+*.doc
+*.ppt
+*.pptx
+notes.md
+TODO.md
+CHANGELOG.md
+
+# Setup and utility scripts that aren't needed
+setup.py
+init_db.py
+write_auth.py
+fix_auth.py
+clear_db.py
+scan.py
+_check.py
+_run_check.bat
+_run_test.bat
+_test_auth.py
+run_tests.py
+
+# Static folder READMEs (keep main README.md)
+static/README.md
+uploads/README.md
+
+# Cache and temporary Python files
+*.pyc.bak
+.python-version
+# Backup files
+*.bak
+*.backup
+*.tmp
+*.orig
+
+# Temporary directories
+backend/
+frontend/index.html

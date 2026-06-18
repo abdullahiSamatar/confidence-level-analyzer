@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FER Analysis System - AI-Powered Emotion Recognition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>    <!-- Authentication Screen -->
+    <div class="auth-container" id="auth-screen">
+        <div class="auth-card">
+            <h1><i class="fas fa-brain"></i> FER Analysis</h1>
+            <p>AI-Powered Facial Expression Recognition System</p>
+
+            <div class="auth-tabs">
+                <div class="auth-tab active" onclick="switchAuthTab('login')">Login</div>
+                <div class="auth-tab" onclick="switchAuthTab('register')">Register</div>
+            </div>
+
+            <!-- ── LOGIN FORM ── -->
+            <form id="login-form" class="auth-form active" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Username or Email</label>
+                    <input type="text" id="login-username" placeholder="Enter username or email" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <div style="position:relative">
+                        <input type="password" id="login-password" placeholder="Enter password" required>
+                        <span onclick="togglePassword('login-password')" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;color:#64748b;">
+                            <i class="fas fa-eye" id="login-password-icon"></i>
+                        </span>
+                    </div>
+                </div>
+                <button type="submit" class="btn" id="login-btn">
+                    <i class="fas fa-sign-in-alt"></i> Sign In
+                </button>
+                <div id="login-error" class="alert alert-error" style="display:none"></div>
+            </form>
+
+            <!-- ── REGISTER FORM ── -->
+            <form id="register-form" class="auth-form" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="reg-username" placeholder="Choose a username" required
+                           oninput="validateFieldLive(this,'username')">
+                    <small id="reg-username-msg" class="field-msg"></small>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="text" id="reg-identifier"
+                           placeholder="email@example.com" required
+                           oninput="validateFieldLive(this,'identifier')">
+                    <small id="reg-identifier-msg" class="field-msg"></small>
+                </div>
+                <div style="display:flex;gap:12px">
+                    <div class="form-group" style="flex:1">
+                        <label>First Name</label>
+                        <input type="text" id="reg-firstname" placeholder="First name">
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label>Last Name</label>
+                        <input type="text" id="reg-lastname" placeholder="Last name">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <div style="position:relative">
+                        <input type="password" id="reg-password" placeholder="Create a strong password"
+                               required oninput="validatePasswordLive(this.value)">
+                        <span onclick="togglePassword('reg-password')" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;color:#64748b;">
+                            <i class="fas fa-eye" id="reg-password-icon"></i>
+                        </span>
+                    </div>
+                    <!-- Real-time password strength checklist -->
+                    <div id="password-rules" style="margin-top:8px;font-size:0.82em;display:none">
+                        <div id="rule-length"  class="rule"> <i class="fas fa-circle"></i> At least 8 characters</div>
+                        <div id="rule-upper"   class="rule"> <i class="fas fa-circle"></i> At least one uppercase letter</div>
+                        <div id="rule-lower"   class="rule"> <i class="fas fa-circle"></i> At least one lowercase letter</div>
+                        <div id="rule-number"  class="rule"> <i class="fas fa-circle"></i> At least one number</div>
+                        <div id="rule-special" class="rule"> <i class="fas fa-circle"></i> At least one special character (@#$%^&*)</div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Confirm Password</label>
+                    <input type="password" id="reg-confirm" placeholder="Repeat password"
+                           required oninput="checkConfirmMatch()">
+                    <small id="reg-confirm-msg" class="field-msg"></small>
+                </div>
+                <button type="submit" class="btn" id="register-btn">
+                    <i class="fas fa-user-plus"></i> Create Account
+                </button>
+                <div id="register-error"   class="alert alert-error"   style="display:none"></div>
+                <div id="register-success" class="alert alert-success" style="display:none"></div>
+            </form>
+
+            <!-- ── OTP VERIFICATION FORM (shown after register) ── -->
+            <div id="otp-form" class="auth-form" style="display:none">
+                <div style="text-align:center;margin-bottom:20px">
+                    <div style="font-size:3em;margin-bottom:10px">📨</div>
+                    <h3 style="color:#1e293b;margin-bottom:6px">Verify Your Account</h3>
+                    <p style="color:#64748b;font-size:0.9em" id="otp-sent-msg">
+                        We sent a 6-digit code. Please enter it below.
+                    </p>
+                </div>
+                <div class="form-group">
+                    <label>Verification Code</label>
+                    <input type="text" id="otp-input" placeholder="Enter 6-digit code"
+                           maxlength="6" style="font-size:1.5em;letter-spacing:8px;text-align:center"
+                           oninput="this.value=this.value.replace(/\D/g,'')">
+                </div>
+                <button class="btn" onclick="verifyOTP()" id="verify-btn">
+                    <i class="fas fa-check-circle"></i> Verify & Create Account
+                </button>
+                <div style="text-align:center;margin-top:12px">
+                    <span style="color:#64748b;font-size:0.9em">Didn't receive the code?</span>
+                    <button type="button" onclick="resendOTP()"
+                            style="background:none;border:none;color:#667eea;cursor:pointer;font-size:0.9em;text-decoration:underline">
+                        Resend Code
+                    </button>
+                </div>
+                <div id="otp-error"   class="alert alert-error"   style="display:none;margin-top:12px"></div>
+                <div id="otp-success" class="alert alert-success" style="display:none;margin-top:12px"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div class="dashboard" id="dashboard">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-brand">
+                    <i class="fas fa-brain"></i>
+                    <span>FER Analysis</span>
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <div class="nav-item active" data-page="analysis" onclick="navigateToPage('analysis')">
+                    <i class="fas fa-chart-line"></i>
+                    <span>New Analysis</span>
+                </div>
+                <div class="nav-item" onclick="window.location.href='/live/'">
+                    <i class="fas fa-video"></i>
+                    <span>Live Feed Analysis</span>
+                </div>
+                <div class="nav-item" data-page="history" onclick="navigateToPage('history')">
+                    <i class="fas fa-history"></i>
+                    <span>Analysis History</span>
+                </div>
+                <div class="nav-item" data-page="settings" onclick="navigateToPage('settings')">
+                    <i class="fas fa-cog"></i>
+                    <span>Settings</span>
+                </div>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="user-card">
+                    <div class="user-avatar" id="user-avatar">U</div>
+                    <div class="user-details">
+                        <div class="user-name-side" id="user-name-side">User</div>
+                        <div class="user-role">Analyst</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <nav class="navbar">
+                <div class="navbar-title" id="navbar-title">Emotion Analysis Dashboard</div>
+                <div class="navbar-actions">
+                    <button class="btn-logout" onclick="handleLogout()">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </nav>
+
+            <div class="main-container">
+                <!-- Analysis Section -->
+                <div class="page-section" id="analysis-section">
+                <div class="page-header">
+                    <h1 class="page-title">⚡ Emotion Recognition Analysis</h1>
+                    <p class="page-subtitle">AI-powered facial expression detection and confidence assessment</p>
+                </div>
+
+            <!-- Analysis Type Selection -->
+            <div class="analysis-grid">
+                <div class="analysis-card active" onclick="selectAnalysisType('image')">
+                    <div class="analysis-icon">
+                        <i class="fas fa-image"></i>
+                    </div>
+                    <h3>Image Analysis</h3>
+                    <p>Upload a single image for instant emotion detection</p>
+                </div>
+
+                <div class="analysis-card" onclick="selectAnalysisType('video')">
+                    <div class="analysis-icon">
+                        <i class="fas fa-video"></i>
+                    </div>
+                    <h3>Video Analysis</h3>
+                    <p>Analyze emotions across video frames</p>
+                </div>
+
+                <div class="analysis-card" onclick="selectAnalysisType('live')">
+                    <div class="analysis-icon">
+                        <i class="fas fa-camera"></i>
+                    </div>
+                    <h3>Live Feed Analysis</h3>
+                    <p>Real-time emotion detection via webcam</p>
+                </div>
+            </div>
+
+            <!-- Analysis Content -->
+            <div class="content-card">
+                <h2 class="section-title">
+                    <i class="fas fa-upload"></i>
+                    <span id="section-title">Upload Image for Analysis</span>
+                </h2>
+
+                <!-- Candidate Name -->
+                <div class="form-group">
+                    <label>Candidate Name</label>
+                    <input type="text" id="candidate-name" placeholder="Enter candidate name (optional)">
+                </div>
+
+                <!-- Video Options (Hidden by default) -->
+                <div class="form-group hidden" id="video-options">
+                    <label>Frame Sample Rate</label>
+                    <input type="number" id="sample-rate" value="30" min="1" max="100" placeholder="Analyze every N frames">
+                </div>
+
+                <!-- Upload Zone -->
+                <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+                    <div class="upload-icon">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                    </div>
+                    <div class="upload-text">Click to browse or drag & drop</div>
+                    <div class="upload-hint">Supported: JPG, PNG, GIF, MP4, AVI (Max 50MB)</div>
+                </div>
+                <input type="file" id="file-input" class="file-input" accept="image/*,video/*" onchange="handleFileSelect(event)">
+
+                <!-- Preview Section -->
+                <div class="preview-section" id="preview-section">
+                    <div class="preview-container">
+                        <div class="preview-header">
+                            <div>
+                                <div class="preview-title">
+                                    <i class="fas fa-file-image"></i>
+                                    <span id="preview-title">Image Preview</span>
+                                </div>
+                                <div class="file-info" id="file-info"></div>
+                            </div>
+                            <button type="button" class="btn-remove" onclick="removeFile()">
+                                <i class="fas fa-times"></i> Remove
+                            </button>
+                        </div>
+                        <img id="image-preview" class="preview-media hidden" alt="Preview">
+                        <video id="video-preview" class="preview-media hidden" controls></video>
+                    </div>
+                </div>
+
+                <!-- Analyze Button -->
+                <button class="btn-analyze" id="btn-analyze" onclick="performAnalysis()" disabled>
+                    <div class="spinner"></div>
+                    <span class="btn-text">
+                        <i class="fas fa-brain"></i> Analyze Emotion
+                    </span>
+                </button>
+
+                <!-- Loading State -->
+                <div class="loading-overlay" id="loading-overlay">
+                    <div class="loading-spinner"></div>
+                    <div class="loading-text">Analyzing emotions... Please wait</div>
+                </div>
+
+                <!-- Result Section -->
+                <div class="result-section" id="result-section">
+                    <div class="result-card">
+                        <div class="result-grid">
+                            <div class="progress-circle-container">
+                                <div class="circular-progress">
+                                    <svg width="220" height="220">
+                                        <circle class="progress-bg" cx="110" cy="110" r="90"></circle>
+                                        <circle class="progress-bar" cx="110" cy="110" r="90" id="progress-circle"></circle>
+                                    </svg>
+                                    <div class="progress-text" id="progress-value">0</div>
+                                </div>
+                                <div class="progress-label" id="confidence-level">Confidence Level</div>
+                                <div class="progress-desc" id="confidence-desc">Description</div>
+                            </div>
+
+                            <div class="result-details">
+                                <div class="result-item">
+                                    <div class="result-label"><i class="fas fa-smile"></i> Detected Emotion</div>
+                                    <div class="result-value" id="detected-emotion">-</div>
+                                </div>
+
+                                <div class="result-item">
+                                    <div class="result-label"><i class="fas fa-percentage"></i> Emotion Probability</div>
+                                    <div class="result-value" id="emotion-probability">-</div>
+                                </div>
+
+                                <div class="result-item">
+                                    <div class="result-label"><i class="fas fa-chart-line"></i> Confidence Score</div>
+                                    <div class="result-value" id="confidence-score-text">-</div>
+                                </div>
+
+                                <div class="result-item hidden" id="face-count-item">
+                                    <div class="result-label"><i class="fas fa-users"></i> Faces Detected</div>
+                                    <div class="result-value" id="face-count">-</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Video Emotion Breakdown -->
+                    <div class="result-card hidden" id="video-breakdown-card" style="margin-top:16px">
+                        <h3 style="margin-bottom:16px;font-size:1em;font-weight:600;color:#334155">
+                            <i class="fas fa-chart-bar"></i> Emotions Throughout Video
+                        </h3>
+                        <div id="emotion-breakdown-list"></div>
+                        <div style="margin-top:16px;padding-top:16px;border-top:1px solid #e2e8f0">
+                            <span style="color:#64748b;font-size:0.9em">Overall Average Confidence:</span>
+                            <strong id="overall-avg-confidence" style="color:#667eea;margin-left:8px"></strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+            <!-- History Section -->
+            <div class="page-section hidden" id="history-section">
+                <div class="page-header">
+                    <h1 class="page-title"><i class="fas fa-history"></i> Analysis History</h1>
+                    <p class="page-subtitle">View all previous emotion analysis results</p>
+                </div>
+                <div class="content-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2 class="section-title"><i class="fas fa-database"></i> Past Analyses</h2>
+                        <button class="btn" onclick="loadHistory()" style="padding: 10px 20px;">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                    <div id="history-list" style="min-height: 300px;">
+                        <div class="loading-spinner" style="text-align: center; padding: 60px;">
+                            <i class="fas fa-spinner fa-spin" style="font-size: 3em; color: #667eea;"></i>
+                            <p style="margin-top: 20px; color: #64748b;">Loading history...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Section -->
+            <div class="page-section hidden" id="settings-section">
+                <div class="page-header">
+                    <h1 class="page-title"><i class="fas fa-cog"></i> Settings</h1>
+                    <p class="page-subtitle">Configure your analysis preferences</p>
+                </div>
+                <div class="content-card">
+                    <h2 class="section-title"><i class="fas fa-sliders-h"></i> Analysis Settings</h2>
+                    
+                    <div class="form-group">
+                        <label>Default Analysis Type</label>
+                        <select id="default-analysis-type" class="form-control" style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 1em;">
+                            <option value="image">Image Analysis</option>
+                            <option value="video">Video Analysis</option>
+                            <option value="live">Live Feed</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Confidence Threshold (%)</label>
+                        <input type="number" id="confidence-threshold" value="50" min="0" max="100" 
+                               placeholder="Enter confidence threshold" 
+                               style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 1em;">
+                        <small style="color: #64748b; display: block; margin-top: 5px;">Minimum confidence level to display results</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Video Frame Sample Rate</label>
+                        <input type="number" id="default-sample-rate" value="30" min="1" max="100" 
+                               placeholder="Analyze every N frames"
+                               style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 1em;">
+                        <small style="color: #64748b; display: block; margin-top: 5px;">For video analysis, process every Nth frame</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; cursor: pointer;">
+                            <input type="checkbox" id="auto-save" checked style="width: 20px; height: 20px; margin-right: 10px;">
+                            <span>Auto-save analysis results</span>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; cursor: pointer;">
+                            <input type="checkbox" id="show-notifications" checked style="width: 20px; height: 20px; margin-right: 10px;">
+                            <span>Show desktop notifications</span>
+                        </label>
+                    </div>
+
+                    <div style="margin-top: 30px;">
+                        <button class="btn" onclick="saveSettings()" style="padding: 12px 30px; margin-right: 10px;">
+                            <i class="fas fa-save"></i> Save Settings
+                        </button>
+                        <button class="btn" onclick="resetSettings()" style="padding: 12px 30px; background: #64748b;">
+                            <i class="fas fa-undo"></i> Reset to Defaults
+                        </button>
+                    </div>
+
+                    <div id="settings-message" style="margin-top: 20px; padding: 15px; border-radius: 8px; display: none;"></div>
+                </div>
+            </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+        let currentAnalysisType = 'image';
+        let currentFile = null;
+        let authToken = null;
+
+        // Get CSRF token from cookies
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        function getCSRFToken() {
+            return getCookie('csrftoken');
+        }
+
+        // Page Navigation
+        function navigateToPage(page) {
+            console.log('Navigating to:', page);
+            
+            // Remove active class from all nav items
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            
+            // Add active class to clicked nav item
+            document.querySelector(`.nav-item[data-page="${page}"]`).classList.add('active');
+            
+            // Hide all page sections
+            document.querySelectorAll('.page-section').forEach(section => {
+                section.classList.add('hidden');
+            });
+            
+            // Show selected page section
+            const sectionId = page + '-section';
+            const section = document.getElementById(sectionId);
+            
+            if (section) {
+                section.classList.remove('hidden');
+                
+                // Update navbar title
+                const titles = {
+                    'analysis': 'Emotion Analysis Dashboard',
+                    'history': 'Analysis History',
+                    'settings': 'Settings'
+                };
+                document.getElementById('navbar-title').textContent = titles[page] || 'Dashboard';
+                
+                // Load history data if navigating to history page
+                if (page === 'history') {
+                    // Clear cache and reload
+                    sessionStorage.removeItem('historyCache');
+                    loadHistory();
+                }
+                
+                // Load settings if navigating to settings page
+                if (page === 'settings') {
+                    loadSettings();
+                }
+            } else {
+                console.error('Section not found:', sectionId);
+            }
+        }
+
+        // Auth Tab Switching
+        function switchAuthTab(tab) {
+            document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tab + '-form').classList.add('active');
+        }
+
+        // Analysis Type Selection
+        function selectAnalysisType(type) {
+            currentAnalysisType = type;
+            
+            document.querySelectorAll('.analysis-card').forEach(card => {
+                card.classList.remove('active');
+            });
+            event.target.closest('.analysis-card').classList.add('active');
+            
+            const titles = {
+                image: 'Upload Image for Analysis',
+                video: 'Upload Video for Analysis',
+                live: 'Live Feed Analysis'
+            };
+            
+            document.getElementById('section-title').textContent = titles[type];
+            document.getElementById('video-options').classList.toggle('hidden', type !== 'video');
+            
+            // Update file input accept
+            const fileInput = document.getElementById('file-input');
+            if (type === 'image') {
+                fileInput.accept = 'image/*';
+            } else if (type === 'video') {
+                fileInput.accept = 'video/*';
+            } else {
+                // Redirect to live feed page
+                window.location.href = '/live/';
+            }
+            
+            // Reset file
+            removeFile();
+        }
+
+        // File Selection
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            currentFile = file;
+            const uploadZone = document.getElementById('upload-zone');
+            const previewSection = document.getElementById('preview-section');
+            const imagePreview = document.getElementById('image-preview');
+            const videoPreview = document.getElementById('video-preview');
+            const fileInfo = document.getElementById('file-info');
+            const previewTitle = document.getElementById('preview-title');
+            
+            uploadZone.classList.add('has-file');
+            previewSection.classList.add('show');
+            
+            // File info
+            const fileSize = (file.size / 1024 / 1024).toFixed(2);
+            fileInfo.textContent = `${file.name} (${fileSize} MB)`;
+            
+            // Preview based on type
+            if (file.type.startsWith('image/')) {
+                imagePreview.classList.remove('hidden');
+                videoPreview.classList.add('hidden');
+                previewTitle.innerHTML = '<i class="fas fa-file-image"></i> Image Preview';
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    imagePreview.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            } else if (file.type.startsWith('video/')) {
+                imagePreview.classList.add('hidden');
+                videoPreview.classList.remove('hidden');
+                previewTitle.innerHTML = '<i class="fas fa-file-video"></i> Video Preview';
+                
+                videoPreview.src = URL.createObjectURL(file);
+            }
+            
+            document.getElementById('btn-analyze').disabled = false;
+        }
+
+        // Remove File
+        function removeFile() {
+            currentFile = null;
+            document.getElementById('file-input').value = '';
+            document.getElementById('upload-zone').classList.remove('has-file');
+            document.getElementById('preview-section').classList.remove('show');
+            document.getElementById('image-preview').src = '';
+            document.getElementById('video-preview').src = '';
+            document.getElementById('btn-analyze').disabled = true;
+            document.getElementById('result-section').classList.remove('show');
+            document.getElementById('loading-overlay').classList.remove('show');
+        }
+
+        // Drag and Drop
+        const uploadZone = document.getElementById('upload-zone');
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            
+            const file = e.dataTransfer.files[0];
+            if (file) {
+                document.getElementById('file-input').files = e.dataTransfer.files;
+                handleFileSelect({ target: { files: [file] } });
+            }
+        });
+
+        // Perform Analysis
+        async function performAnalysis() {
+            if (!currentFile) return;
+            
+            const btnAnalyze = document.getElementById('btn-analyze');
+            const loadingOverlay = document.getElementById('loading-overlay');
+            const resultSection = document.getElementById('result-section');
+            
+            btnAnalyze.classList.add('loading');
+            btnAnalyze.disabled = true;
+            loadingOverlay.classList.add('show');
+            resultSection.classList.remove('show');
+            
+            const formData = new FormData();
+            formData.append('file', currentFile);
+            
+            const candidateName = document.getElementById('candidate-name').value;
+            if (candidateName) formData.append('candidate_name', candidateName);
+            
+            if (currentAnalysisType === 'video') {
+                const sampleRate = document.getElementById('sample-rate').value;
+                formData.append('sample_rate', sampleRate);
+            }
+            
+            try {
+                const endpoint = currentAnalysisType === 'image' ? '/api/v1/analyze/image/' : '/api/v1/analyze/video/';
+                console.log('Calling endpoint:', API_BASE + endpoint);
+                console.log('Analysis type:', currentAnalysisType);
+                console.log('File:', currentFile.name, 'Size:', currentFile.size);
+                
+                const csrftoken = getCSRFToken();
+                const headers = {};
+                if (csrftoken) {
+                    headers['X-CSRFToken'] = csrftoken;
+                }
+                
+                const response = await fetch(API_BASE + endpoint, {
+                    method: 'POST',
+                    headers: headers,
+                    body: formData
+                });
+                
+                console.log('Response status:', response.status, response.statusText);
+                
+                // Check if response is OK
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Server error:', errorText);
+                    throw new Error(`Server error (${response.status}): ${errorText}`);
+                }
+                
+                const data = await response.json();
+                
+                // Console logging for debugging
+                console.log('API Response:', data);
+                
+                if (data.success) {
+                    const result = currentAnalysisType === 'image' ? data.primary_result : data.detailed_result;
+                    console.log('Result to display:', result);
+                    displayResult(result, data);
+                } else if (data.error) {
+                    console.error('Analysis error:', data.error);
+                    alert('Analysis failed: ' + data.error);
+                } else {
+                    console.error('Analysis failed:', data.message || 'Unknown error');
+                    alert('Analysis failed: ' + (data.message || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Catch block error:', error);
+                alert('Error: ' + error.message + '. Make sure the server is running.');
+            } finally {
+                btnAnalyze.classList.remove('loading');
+                btnAnalyze.disabled = false;
+                loadingOverlay.classList.remove('show');
+            }
+        }
+
+        // Display Result
+        function displayResult(result, fullData) {
+            console.log('displayResult called with:', { result, fullData });
+            
+            const resultSection = document.getElementById('result-section');
+            const progressCircle = document.getElementById('progress-circle');
+            const progressValue = document.getElementById('progress-value');
+            const confidenceLevel = document.getElementById('confidence-level');
+            const confidenceDesc = document.getElementById('confidence-desc');
+            const detectedEmotion = document.getElementById('detected-emotion');
+            const emotionProbability = document.getElementById('emotion-probability');
+            const confidenceScoreText = document.getElementById('confidence-score-text');
+            const faceCountItem = document.getElementById('face-count-item');
+            const faceCount = document.getElementById('face-count');
+            
+            // Keep confidence_score as decimal (0-1 range)
+            // Format to 2 decimal places
+            const confidenceDecimal = parseFloat(result.confidence_score);
+            const formattedConfidence = confidenceDecimal.toFixed(2);
+            
+            console.log('Confidence Score (Decimal):', {
+                raw: result.confidence_score,
+                decimal: confidenceDecimal,
+                formatted: formattedConfidence
+            });
+            
+            // Calculate progress for circular indicator (convert decimal to percentage for visual only)
+            const progressPercent = confidenceDecimal * 100;
+            const progressOffset = 565 - (565 * progressPercent / 100);
+            progressCircle.style.setProperty('--progress-offset', progressOffset);
+            
+            // Animate decimal value
+            animateDecimalValue(progressValue, 0, confidenceDecimal, 1500);
+            
+            // Set values
+            confidenceLevel.textContent = result.confidence_level + ' Confidence';
+            confidenceDesc.textContent = result.description;
+            detectedEmotion.textContent = result.emotion.toUpperCase();
+            emotionProbability.textContent = (result.emotion_probability * 100).toFixed(1) + '%';
+            confidenceScoreText.textContent = formattedConfidence;
+            
+            if (fullData.face_count) {
+                faceCountItem.classList.remove('hidden');
+                faceCount.textContent = fullData.face_count;
+            } else {
+                faceCountItem.classList.add('hidden');
+            }
+            
+            // Video emotion breakdown
+            const breakdownCard = document.getElementById('video-breakdown-card');
+            if (fullData.frame_emotion_breakdown && fullData.frame_emotion_breakdown.length > 0) {
+                const breakdownList = document.getElementById('emotion-breakdown-list');
+                document.getElementById('overall-avg-confidence').textContent =
+                    fullData.overall_avg_confidence !== undefined
+                        ? fullData.overall_avg_confidence.toFixed(3)
+                        : '-';
+                breakdownList.innerHTML = fullData.frame_emotion_breakdown.map(item => `
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+                        <span style="min-width:82px;font-weight:500;text-transform:capitalize;color:#334155">${item.emotion}</span>
+                        <div style="flex:1;background:#e2e8f0;border-radius:999px;height:10px;overflow:hidden">
+                            <div style="width:${item.percentage}%;background:linear-gradient(90deg,#667eea,#764ba2);height:100%;border-radius:999px"></div>
+                        </div>
+                        <span style="min-width:110px;text-align:right;font-size:0.85em;color:#64748b">${item.count} frames (${item.percentage}%)</span>
+                    </div>
+                `).join('');
+                breakdownCard.classList.remove('hidden');
+            } else {
+                breakdownCard.classList.add('hidden');
+            }
+
+            resultSection.classList.add('show');
+            console.log('Result display complete');
+        }
+
+        // Animate Number
+        function animateValue(element, start, end, duration) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                element.textContent = Math.floor(progress * (end - start) + start);
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        // Animate Decimal Value (for confidence scores)
+        function animateDecimalValue(element, start, end, duration) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                const currentValue = progress * (end - start) + start;
+                element.textContent = currentValue.toFixed(2);
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        }        // ═══════════════════════════════════════════════════
+        // AUTH HELPERS
+        // ═══════════════════════════════════════════════════
+        function switchAuthTab(tab) {
+            document.querySelectorAll('.auth-tab').forEach((t, i) => {
+                t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
+            });
+            document.getElementById('login-form').classList.toggle('active', tab === 'login');
+            document.getElementById('register-form').classList.toggle('active', tab === 'register');
+            document.getElementById('otp-form').style.display = 'none';
+            hideAuthMessages();
+        }
+
+        function hideAuthMessages() {
+            ['login-error','register-error','register-success','otp-error','otp-success'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.style.display = 'none'; el.textContent = ''; }
+            });
+        }
+
+        function showMsg(id, msg, isError=true) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        function togglePassword(inputId) {
+            const input = document.getElementById(inputId);
+            const icon  = document.getElementById(inputId + '-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (icon) icon.className = 'fas fa-eye-slash';
+            } else {
+                input.type = 'password';
+                if (icon) icon.className = 'fas fa-eye';
+            }
+        }
+
+        // ── Password strength real-time checker ──
+        function validatePasswordLive(val) {
+            const rules = document.getElementById('password-rules');
+            rules.style.display = val.length > 0 ? 'block' : 'none';
+            setRule('rule-length',  val.length >= 8);
+            setRule('rule-upper',   /[A-Z]/.test(val));
+            setRule('rule-lower',   /[a-z]/.test(val));
+            setRule('rule-number',  /\d/.test(val));
+            setRule('rule-special', /[@#$%^&*!()_+\-=\[\]{};'\\:"|,.<>/?]/.test(val));
+        }
+
+        function setRule(id, passed) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.style.color = passed ? '#10b981' : '#ef4444';
+            el.querySelector('i').className = passed ? 'fas fa-check-circle' : 'fas fa-circle';
+        }
+
+        function checkConfirmMatch() {
+            const pw  = document.getElementById('reg-password').value;
+            const cpw = document.getElementById('reg-confirm').value;
+            const msg = document.getElementById('reg-confirm-msg');
+            if (cpw.length === 0) { msg.textContent = ''; return; }
+            msg.textContent = pw === cpw ? '✓ Passwords match' : '✗ Passwords do not match';
+            msg.style.color = pw === cpw ? '#10b981' : '#ef4444';
+        }
+
+        function validateFieldLive(input, type) {
+            const msgEl = document.getElementById('reg-' + type + '-msg');
+            if (!msgEl) return;
+            const val = input.value.trim();
+            if (type === 'username') {
+                if (val.length < 3) { msgEl.textContent = 'Min 3 characters'; msgEl.style.color='#ef4444'; }
+                else { msgEl.textContent = ''; }
+            }
+            if (type === 'identifier') {
+                if (val.includes('@')) {
+                    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+                    msgEl.textContent = valid ? '' : 'Enter a valid email address';
+                    msgEl.style.color = '#ef4444';
+                } else if (val.length > 0) {
+                    const valid = /^\+?[0-9]{7,15}$/.test(val.replace(/\s/g,''));
+                    msgEl.textContent = valid ? '' : 'Enter a valid phone number';
+                    msgEl.style.color = '#ef4444';
+                }
+            }
+        }
+
+        function isPasswordStrong(pw) {
+            return pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) &&
+                   /\d/.test(pw) && /[@#$%^&*!()_+\-=\[\]{};'\\:"|,.<>/?]/.test(pw);
+        }
+
+        // ═══════════════════════════════════════════════════
+        // LOGIN — calls real backend
+        // ═══════════════════════════════════════════════════
+        async function handleLogin(event) {
+            event.preventDefault();
+            hideAuthMessages();
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+            const btn = document.getElementById('login-btn');
+
+            if (!username || !password) {
+                showMsg('login-error', 'Please fill in all fields.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Signing in...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/v1/auth/login/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    // Validate response has required token fields
+                    if (!data.tokens || !data.tokens.access || !data.tokens.refresh) {
+                        console.error('[Login] Invalid token response from server:', data);
+                        showMsg('login-error', 'Server returned invalid authentication tokens. Please contact support.');
+                        return;
+                    }
+
+                    try {
+                        // Store tokens & user info
+                        localStorage.setItem('access_token',  data.tokens.access);
+                        localStorage.setItem('refresh_token', data.tokens.refresh);
+                        localStorage.setItem('user', JSON.stringify(data.user));
+                        sessionStorage.setItem('isLoggedIn', 'true');
+                        sessionStorage.setItem('username', data.user.username);
+                        console.log('[Login] Session stored successfully for user:', data.user.username);
+                        enterDashboard(data.user);
+                    } catch (storageError) {
+                        console.error('[Login] Failed to store session data:', storageError);
+                        showMsg('login-error', 'Failed to save session. Check browser storage permissions.');
+                    }
+                } else {
+                    const errorMsg = data.error || 'Login failed. Please check your credentials.';
+                    console.warn('[Login] Login failed:', errorMsg);
+                    showMsg('login-error', errorMsg);
+                }
+            } catch (err) {
+                console.error('[Login] Network error:', err);
+                showMsg('login-error', 'Connection error. Make sure the server is running.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+            }
+        }
+
+        // ═══════════════════════════════════════════════════
+        // REGISTER — Step 1: validate & send OTP
+        // ═══════════════════════════════════════════════════
+        let pendingIdentifier = '';
+
+        async function handleRegister(event) {
+            event.preventDefault();
+            hideAuthMessages();
+
+            const username   = document.getElementById('reg-username').value.trim();
+            const identifier = document.getElementById('reg-identifier').value.trim();
+            const password   = document.getElementById('reg-password').value;
+            const confirm    = document.getElementById('reg-confirm').value;
+            const firstName  = document.getElementById('reg-firstname').value.trim();
+            const lastName   = document.getElementById('reg-lastname').value.trim();
+            const btn        = document.getElementById('register-btn');
+
+            // Client-side validation
+            if (!username || !identifier || !password || !confirm) {
+                showMsg('register-error', 'Please fill in all required fields.');
+                return;
+            }
+            if (!isPasswordStrong(password)) {
+                showMsg('register-error', 'Password does not meet the strength requirements above.');
+                return;
+            }
+            if (password !== confirm) {
+                showMsg('register-error', 'Passwords do not match.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending code...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/v1/auth/register/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, identifier, password, confirm_password: confirm, first_name: firstName, last_name: lastName })
+                });
+                const data = await res.json();                if (data.success) {
+                    pendingIdentifier = identifier;
+                    // Show OTP form
+                    document.getElementById('register-form').classList.remove('active');
+                    document.getElementById('otp-form').style.display = 'block';
+                    document.getElementById('otp-sent-msg').textContent = data.message;
+                    // Clear OTP input so user must type it themselves
+                    document.getElementById('otp-input').value = '';
+                } else {
+                    const errs = data.errors ? Object.values(data.errors).flat().join(' ') : (data.error || 'Registration failed.');
+                    showMsg('register-error', errs);
+                }
+            } catch (err) {
+                showMsg('register-error', 'Connection error. Make sure the server is running.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
+            }
+        }
+
+        // ═══════════════════════════════════════════════════
+        // OTP — Step 2: verify code
+        // ═══════════════════════════════════════════════════
+        async function verifyOTP() {
+            hideAuthMessages();
+            const otp_code = document.getElementById('otp-input').value.trim();
+            const btn = document.getElementById('verify-btn');
+
+            if (otp_code.length !== 6) {
+                showMsg('otp-error', 'Please enter the full 6-digit code.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/v1/auth/verify-otp/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },                body: JSON.stringify({ identifier: pendingIdentifier, otp_code })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    // Account created — redirect to login, do NOT auto-login
+                    showMsg('otp-success', '✅ Account created! Redirecting to login…', false);
+                    setTimeout(() => {
+                        switchAuthTab('login');
+                        // Pre-fill username so the user only needs to type their password
+                        const uField = document.getElementById('login-username');
+                        if (uField && data.username) uField.value = data.username;
+                    }, 2000);
+                } else {
+                    showMsg('otp-error', data.error || 'Verification failed.');
+                }
+            } catch (err) {
+                showMsg('otp-error', 'Connection error.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check-circle"></i> Verify & Create Account';
+            }
+        }
+
+        async function resendOTP() {
+            hideAuthMessages();
+            try {
+                const res = await fetch(`${API_BASE}/api/v1/auth/resend-otp/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },                body: JSON.stringify({ identifier: pendingIdentifier })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showMsg('otp-success', data.message, false);
+                    document.getElementById('otp-input').value = '';
+                } else {
+                    showMsg('otp-error', data.error || 'Failed to resend code.');
+                }
+            } catch (err) {
+                showMsg('otp-error', 'Connection error.');
+            }
+        }
+
+        // ═══════════════════════════════════════════════════
+        // Enter dashboard after successful login/register
+        // ═══════════════════════════════════════════════════
+        function enterDashboard(user) {
+            if (!user || !user.username) {
+                console.error('[Dashboard] Invalid user object passed to enterDashboard:', user);
+                showMsg('login-error', 'Invalid user data. Please login again.');
+                return;
+            }
+            
+            console.log('[Dashboard] Entering dashboard for user:', user.username);
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('dashboard').classList.add('active');
+            const displayName = user.first_name ? `${user.first_name} ${user.last_name}`.trim() : user.username;
+            document.getElementById('user-name-side').textContent = displayName;
+            document.getElementById('user-avatar').textContent = (user.first_name || user.username).charAt(0).toUpperCase();
+            console.log('[Dashboard] Dashboard loaded successfully for:', user.username);
+        }
+
+        // ═══════════════════════════════════════════════════
+        // LOGOUT - with proper cleanup
+        // ═══════════════════════════════════════════════════
+        async function handleLogout() {
+            console.log('[Logout] Starting logout process');
+            try {
+                const refresh = localStorage.getItem('refresh_token');
+                const access  = localStorage.getItem('access_token');
+                if (refresh) {
+                    console.log('[Logout] Notifying server to blacklist token');
+                    await fetch(`${API_BASE}/api/v1/auth/logout/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${access}`
+                        },
+                        body: JSON.stringify({ refresh })
+                    });
+                }
+            } catch (e) {
+                console.warn('[Logout] Server logout call failed (continuing with local cleanup):', e.message);
+            }
+
+            // Safely remove auth data (not wholesale clear)
+            console.log('[Logout] Clearing local session data');
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('refresh_token');
+            localStorage.removeItem('user');
+            sessionStorage.clear();
+            
+            // Return to login screen
+            document.getElementById('dashboard').classList.remove('active');
+            document.getElementById('auth-screen').style.display = 'flex';
+            hideAuthMessages();
+            switchAuthTab('login');
+            console.log('[Logout] Logout complete');
+        }
+
+        // ═══════════════════════════════════════════════════
+        // Restore session on page load with SAFE recovery
+        // ═══════════════════════════════════════════════════
+        window.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('access_token');
+            const userJson = localStorage.getItem('user');
+            
+            if (token && userJson) {
+                try {
+                    const user = JSON.parse(userJson);
+                    // Validate user object has required fields
+                    if (user && user.id && user.username) {
+                        enterDashboard(user);
+                        console.log('[Session] User session restored:', user.username);
+                    } else {
+                        // Malformed user object - clear only corrupted data
+                        console.warn('[Session] User object missing required fields. Clearing session.');
+                        localStorage.removeItem('access_token');
+                        localStorage.removeItem('refresh_token');
+                        localStorage.removeItem('user');
+                        sessionStorage.clear();
+                    }
+                } catch (e) {
+                    // JSON parse error - clear only corrupted data, not everything
+                    console.error('[Session] Failed to parse stored user data:', e.message);
+                    console.warn('[Session] Clearing corrupted session data. User must login again.');
+                    localStorage.removeItem('access_token');
+                    localStorage.removeItem('refresh_token');
+                    localStorage.removeItem('user');
+                    sessionStorage.clear();
+                    // Show a helpful message (optional)
+                    console.info('[Session] Session data was corrupted and has been cleared. Please login again.');
+                }
+            } else {
+                console.log('[Session] No active session found. Showing login screen.');
+            }
+        });
+
+        // Load History
+        async function loadHistory() {
+            console.log('Loading history...');
+            const historyList = document.getElementById('history-list');
+            historyList.innerHTML = '<div style="text-align: center; padding: 60px;"><i class="fas fa-spinner fa-spin" style="font-size: 3em; color: #667eea;"></i><p style="margin-top: 20px; color: #64748b;">Loading history...</p></div>';
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/analyses/`);
+                const data = await response.json();
+                
+                console.log('History API response:', data);
+                
+                // Handle paginated response (data.results) or direct array (data.analyses)
+                const analyses = data.results || data.analyses || [];
+                
+                if (analyses && analyses.length > 0) {
+                    let isFirstLiveSession = true;  // Track if this is the first live session
+                    
+                    historyList.innerHTML = analyses.map(item => {
+                        // Parse emotion distribution for live sessions - with error handling
+                        let emotionDist = {};
+                        try {
+                            emotionDist = typeof item.emotion_distribution === 'string' ? 
+                                JSON.parse(item.emotion_distribution || '{}') : (item.emotion_distribution || {});
+                        } catch (e) {
+                            console.error('Error parsing emotion distribution:', e);
+                            emotionDist = {};
+                        }
+                        
+                        // Build emotion breakdown HTML ONLY for the first live session
+                        let emotionBreakdownHTML = '';
+                        if (item.analysis_type === 'live' && isFirstLiveSession) {
+                            isFirstLiveSession = false;  // Mark that we've shown it once
+                            
+                            let breakdownContent = '';
+                            
+                            if (Object.keys(emotionDist).length > 0) {
+                                // Show parsed emotion distribution
+                                breakdownContent = Object.entries(emotionDist).map(([emotion, data]) => {
+                                    const count = data.count || 0;
+                                    const percentage = data.percentage || 0;
+                                    return `
+                                        <div style="background: #f1f5f9; padding: 10px; border-radius: 8px; text-align: center;">
+                                            <div style="font-weight: 600; color: #1e293b; font-size: 0.9em;">${emotion}</div>
+                                            <div style="color: #667eea; font-weight: 700; font-size: 1.1em;">${count}</div>
+                                            <div style="color: #94a3b8; font-size: 0.8em;">${percentage}%</div>
+                                        </div>
+                                    `;
+                                }).join('');
+                            } else {
+                                // No breakdown data - show note
+                                breakdownContent = `<div style="text-align: center; color: #94a3b8; padding: 15px;">Emotion breakdown not available</div>`;
+                            }
+                            
+                            emotionBreakdownHTML = `
+                                <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e2e8f0;">
+                                    <h4 style="color: #475569; margin-bottom: 10px; font-size: 0.95em;">📊 Emotion Breakdown (Latest Session):</h4>
+                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px;">
+                                        ${breakdownContent}
+                                    </div>
+                                </div>
+                            `;
+                        }
+                        
+                        // Build session details for live sessions
+                        let sessionDetailsHTML = '';
+                        if (item.analysis_type === 'live') {
+                            sessionDetailsHTML = `
+                                <p style="color: #64748b; margin: 8px 0;"><strong>📹 Total Frames:</strong> ${item.face_count || 0}</p>
+                            `;
+                        }
+                        
+                        return `
+                            <div style="background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%); border-radius: 16px; padding: 20px; margin-bottom: 16px; border-left: 5px solid ${item.analysis_type === 'live' ? '#10b981' : '#667eea'}; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+                                <div style="display: flex; justify-content: space-between; align-items: start;">
+                                    <div style="flex: 1;">
+                                        <h3 style="color: #1e293b; margin-bottom: 10px; font-size: 1.2em;">
+                                            <i class="fas fa-${item.emotion === 'happy' ? 'smile' : item.emotion === 'sad' ? 'frown' : item.emotion === 'angry' ? 'angry' : item.emotion === 'surprised' ? 'surprise' : 'meh'}"></i>
+                                            ${item.emotion.toUpperCase()}
+                                        </h3>
+                                        <p style="color: #64748b; margin: 8px 0;"><strong>Type:</strong> <span style="background: ${item.analysis_type === 'live' ? '#d1fae5' : '#e0e7ff'}; padding: 4px 10px; border-radius: 6px; font-weight: 600;">${item.analysis_type.toUpperCase()}</span></p>
+                                        <p style="color: #64748b; margin: 8px 0;"><strong>Average Confidence:</strong> ${parseFloat(item.confidence_score).toFixed(2)} (${item.confidence_level})</p>
+                                        <p style="color: #64748b; margin: 8px 0;"><strong>Candidate:</strong> ${item.candidate_name || 'N/A'}</p>
+                                        ${sessionDetailsHTML}
+                                        <p style="color: #94a3b8; font-size: 0.9em; margin-top: 10px;">
+                                            <i class="fas fa-clock"></i> ${new Date(item.timestamp).toLocaleString()}
+                                        </p>
+                                        ${emotionBreakdownHTML}
+                                    </div>
+                                    <div style="text-align: right;">
+                                        <span style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 8px 16px; border-radius: 20px; font-weight: 600; font-size: 0.9em;">
+                                            #${item.id}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    historyList.innerHTML = `
+                        <div style="text-align: center; padding: 80px 20px;">
+                            <i class="fas fa-inbox" style="font-size: 5em; color: #cbd5e1; margin-bottom: 20px;"></i>
+                            <h3 style="color: #64748b; margin-bottom: 10px;">No Analysis History</h3>
+                            <p style="color: #94a3b8;">Your analysis history will appear here once you start analyzing emotions.</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading history:', error);
+                historyList.innerHTML = `
+                    <div style="text-align: center; padding: 60px 20px; background: #fee2e2; border-radius: 12px; color: #991b1b;">
+                        <i class="fas fa-exclamation-triangle" style="font-size: 3em; margin-bottom: 15px;"></i>
+                        <h3>Error Loading History</h3>
+                        <p style="margin-top: 10px;">${error.message}</p>
+                        <button class="btn" onclick="loadHistory()" style="margin-top: 20px; padding: 10px 20px;">
+                            <i class="fas fa-redo"></i> Try Again
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        // Load Settings
+        function loadSettings() {
+            console.log('Loading settings...');
+            const savedSettings = localStorage.getItem('fer_settings');
+            if (savedSettings) {
+                const settings = JSON.parse(savedSettings);
+                document.getElementById('default-analysis-type').value = settings.defaultAnalysisType || 'image';
+                document.getElementById('confidence-threshold').value = settings.confidenceThreshold || 50;
+                document.getElementById('default-sample-rate').value = settings.defaultSampleRate || 30;
+                document.getElementById('auto-save').checked = settings.autoSave !== false;
+                document.getElementById('show-notifications').checked = settings.showNotifications !== false;
+            }
+        }
+
+        // Save Settings
+        function saveSettings() {
+            console.log('Saving settings...');
+            const settings = {
+                defaultAnalysisType: document.getElementById('default-analysis-type').value,
+                confidenceThreshold: document.getElementById('confidence-threshold').value,
+                defaultSampleRate: document.getElementById('default-sample-rate').value,
+                autoSave: document.getElementById('auto-save').checked,
+                showNotifications: document.getElementById('show-notifications').checked
+            };
+            
+            localStorage.setItem('fer_settings', JSON.stringify(settings));
+            
+            const messageDiv = document.getElementById('settings-message');
+            messageDiv.style.display = 'block';
+            messageDiv.style.background = '#d1fae5';
+            messageDiv.style.color = '#065f46';
+            messageDiv.innerHTML = '<i class="fas fa-check-circle"></i> Settings saved successfully!';
+            
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // Reset Settings
+        function resetSettings() {
+            console.log('Resetting settings...');
+            localStorage.removeItem('fer_settings');
+            document.getElementById('default-analysis-type').value = 'image';
+            document.getElementById('confidence-threshold').value = 50;
+            document.getElementById('default-sample-rate').value = 30;
+            document.getElementById('auto-save').checked = true;
+            document.getElementById('show-notifications').checked = true;
+            
+            const messageDiv = document.getElementById('settings-message');
+            messageDiv.style.display = 'block';
+            messageDiv.style.background = '#fef3c7';
+            messageDiv.style.color = '#92400e';
+            messageDiv.innerHTML = '<i class="fas fa-info-circle"></i> Settings reset to defaults!';
+            
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 3000);
+        }        // Settings & History functions remain unchanged below
+    </script>
+</body>
+</html>

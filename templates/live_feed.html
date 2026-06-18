@@ -1,0 +1,838 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Feed Emotion Analysis - FER</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/live_feed.css' %}">
+</head>
+<body>
+    <div class="container">
+        <button onclick="goBackToApp()" class="back-btn">← Back to Main App</button>
+        
+        <header>
+            <h1>📹 Live Feed Emotion Analysis</h1>
+            <p>Real-time facial expression recognition</p>
+        </header>
+        
+        <div class="main-grid">
+            <!-- Video Feed Section -->
+            <div class="card video-section">
+                <h2 class="mb-20">
+                    <span id="status-dot" class="status-indicator status-inactive"></span>
+                    Live Camera Feed
+                </h2>
+                
+                <div class="alert alert-info" id="info-message">
+                    Click "Start Camera" to begin live emotion analysis
+                </div>
+                
+                <div class="relative">
+                    <video id="webcam" autoplay playsinline></video>
+                    <canvas id="canvas"></canvas>
+                    
+                    <div class="overlay" id="emotion-overlay">
+                        <div class="emotion-badge" id="current-emotion">Detecting...</div>
+                        <div class="confidence-label">Confidence</div>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" id="confidence-bar" style="width: 0%">
+                                <span id="confidence-text">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="fps-counter hidden" id="fps-counter">FPS: 0</div>
+                </div>
+                
+                <div class="form-group mt-20">
+                    <label for="candidate-name">Candidate Name (Optional)</label>
+                    <input type="text" id="candidate-name" placeholder="Enter candidate name for saving results">
+                </div>
+                
+                <div class="controls">
+                    <button class="btn btn-primary" id="start-btn" onclick="startCamera()">Start Camera</button>
+                    <button class="btn btn-danger hidden" id="stop-btn" onclick="stopCamera()">Stop Camera</button>
+                    <button class="btn btn-success hidden" id="save-btn" onclick="saveSnapshot()">Save Snapshot</button>
+                </div>
+            </div>
+            
+            <!-- Analysis Panel -->
+            <div class="card">
+                <h2 class="mb-20">Analysis Results</h2>
+                
+                <div class="stats-panel">
+                    <div class="stat-item">
+                        <div class="stat-label">Current Emotion</div>
+                        <div class="stat-value" id="stat-emotion">-</div>
+                    </div>
+                    
+                    <div class="stat-item">
+                        <div class="stat-label">Confidence Score</div>
+                        <div class="stat-value" id="stat-confidence">-</div>
+                    </div>
+                    
+                    <div class="stat-item">
+                        <div class="stat-label">Confidence Level</div>
+                        <div class="stat-value" id="stat-level">-</div>
+                    </div>
+                    
+                    <div class="stat-item">
+                        <div class="stat-label">Frames Analyzed</div>
+                        <div class="stat-value" id="stat-frames">0</div>
+                    </div>
+                </div>
+                
+                <div class="emotion-chart">
+                    <h3 class="mb-15">Emotion Distribution</h3>
+                    <div id="emotion-bars"></div>
+                </div>
+                
+                <div class="history-section">
+                    <h3 class="mb-15">Detection History</h3>
+                    <div id="detection-history"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = window.location.origin;
+        let stream = null;
+        let isAnalyzing = false;
+        let frameCount = 0;
+        let fps = 0;
+        let lastTime = Date.now();
+        let analysisInterval = null;
+        let detectionHistory = [];
+        let currentEmotionData = null;
+        let lastAutoSaveAt = 0;
+        let autoSaveInFlight = false;
+        const AUTO_SAVE_INTERVAL_MS = 5000;
+        
+        // Session tracking variables
+        let sessionStartTime = null;
+        let sessionData = {
+            totalFrames: 0,
+            emotions: {},
+            confidences: [],
+            frameHistory: [],
+            emotionDistribution: {}  // Track individual emotion probabilities
+        };
+        
+        const emotionLabels = ['angry', 'disgust', 'fear', 'happy', 'sad', 'surprise', 'neutral'];
+        
+        // Fixed navigation back to app - preserves session and cleans up resources
+        function goBackToApp() {
+            console.log('[Navigation] Going back to main app - preserving session');
+            // Stop camera if running to free resources
+            if (isAnalyzing) {
+                console.log('[Navigation] Stopping camera stream before navigation');
+                stopCamera();
+            }
+            // Navigate back to /app/ WITHOUT clearing any tokens or session data
+            // localStorage and sessionStorage will be preserved automatically by browser
+            window.location.href = '/app/';
+        }
+        
+        async function startCamera() {
+            try {
+                // Use lower resolution for better performance
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: 'user'
+                    } 
+                });
+                
+                const video = document.getElementById('webcam');
+                video.srcObject = stream;
+                video.style.display = 'block';
+                // Mirror the video horizontally for natural appearance
+                video.style.transform = 'scaleX(-1)';
+                
+                document.getElementById('start-btn').classList.add('hidden');
+                document.getElementById('stop-btn').classList.remove('hidden');
+                document.getElementById('save-btn').classList.remove('hidden');
+                document.getElementById('status-dot').classList.remove('status-inactive');
+                document.getElementById('status-dot').classList.add('status-active');
+                document.getElementById('info-message').classList.add('hidden');
+                document.getElementById('emotion-overlay').classList.add('show');
+                document.getElementById('fps-counter').classList.remove('hidden');
+                
+                // Wait for video to be ready
+                await new Promise(resolve => {
+                    video.onloadedmetadata = () => {
+                        video.play();
+                        resolve();
+                    };
+                });
+                
+                // Start analysis with optimized frame rate
+                isAnalyzing = true;
+                
+                // Initialize session tracking
+                sessionStartTime = Date.now();
+                sessionData = {
+                    totalFrames: 0,
+                    emotions: {},
+                    confidences: [],
+                    frameHistory: [],
+                    emotionDistribution: {}
+                };
+                
+                console.log('[Session Start] New session initialized at', new Date(sessionStartTime).toLocaleTimeString());
+                
+                requestAnimationFrame(continuousAnalysis);
+                
+            } catch (err) {
+                showAlert('Could not access camera: ' + err.message, 'error');
+            }
+        }
+        
+        function stopCamera() {
+            isAnalyzing = false;
+            analyzing = false;
+            
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            
+            const video = document.getElementById('webcam');
+            video.style.display = 'none';
+            video.style.transform = 'none';
+            
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            document.getElementById('start-btn').classList.remove('hidden');
+            document.getElementById('stop-btn').classList.add('hidden');
+            document.getElementById('save-btn').classList.add('hidden');
+            document.getElementById('status-dot').classList.remove('status-active');
+            document.getElementById('status-dot').classList.add('status-inactive');
+            document.getElementById('emotion-overlay').classList.remove('show');
+            document.getElementById('fps-counter').classList.add('hidden');
+            document.getElementById('info-message').classList.remove('hidden');
+            
+            currentEmotionData = null;
+            frameCount = 0;
+            frameSkipCounter = 0;
+            lastAutoSaveAt = 0;
+            autoSaveInFlight = false;
+            
+            // Calculate and display session summary
+            if (sessionStartTime) {
+                const sessionSummary = calculateSessionSummary();
+                displaySessionSummary(sessionSummary, true);
+            }
+        }
+        
+        let analyzing = false;
+        let frameSkipCounter = 0;
+        const FRAME_SKIP = 2; // Process every 3rd frame for better performance
+        let lastAnalysisTime = 0;
+        const MIN_ANALYSIS_INTERVAL = 300; // Minimum 300ms between analyses
+        
+        async function continuousAnalysis() {
+            if (!isAnalyzing || !stream) return;
+            
+            const video = document.getElementById('webcam');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Update FPS counter
+            frameCount++;
+            updateFPS();
+            
+            // Frame skipping for performance
+            frameSkipCounter++;
+            const currentTime = Date.now();
+            const timeSinceLastAnalysis = currentTime - lastAnalysisTime;
+            
+            if (frameSkipCounter >= FRAME_SKIP && !analyzing && timeSinceLastAnalysis >= MIN_ANALYSIS_INTERVAL) {
+                frameSkipCounter = 0;
+                lastAnalysisTime = currentTime;
+                analyzing = true;
+                
+                try {
+                    await analyzeFrame(video, canvas, ctx);
+                } catch (err) {
+                    console.error('Analysis error:', err);
+                } finally {
+                    analyzing = false;
+                }
+            }
+            
+            // Draw bounding boxes on canvas overlay
+            drawOverlay(canvas, ctx, video);
+            
+            // Continue loop
+            requestAnimationFrame(continuousAnalysis);
+        }
+        
+        async function analyzeFrame(video, canvas, ctx) {
+            // Set canvas size to match video
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            // Create a temporary canvas for un-mirrored capture
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            // Draw the frame without mirroring for analysis
+            tempCtx.save();
+            tempCtx.scale(-1, 1); // Flip horizontally to undo mirror
+            tempCtx.drawImage(video, -tempCanvas.width, 0, tempCanvas.width, tempCanvas.height);
+            tempCtx.restore();
+            
+            // Convert to base64 at lower quality for faster upload
+            const frameData = tempCanvas.toDataURL('image/jpeg', 0.6);
+            
+            try {
+                const startTime = performance.now();
+                const response = await fetch(`${API_BASE}/api/analyze/frame`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        frame: frameData,
+                        candidate_name: document.getElementById('candidate-name').value || 'Live Session'
+                    })
+                });
+                
+                const data = await response.json();
+                const processingTime = Math.round(performance.now() - startTime);
+                
+                console.log('[Frame Analysis] Response:', {
+                    status: response.status,
+                    success: data.success,
+                    faceDetected: data.result ? true : false,
+                    hasEmotion: data.result ? data.result.emotion : 'N/A',
+                    totalFramesSoFar: sessionData.totalFrames
+                });
+                
+                if (data.success && data.result) {
+                    // Store face location for bounding box
+                    currentEmotionData = data.result;
+                    currentEmotionData.processingTime = processingTime;
+                    console.log('[Frame Analysis] Calling updateDisplay for frame, current total:', sessionData.totalFrames);
+                    updateDisplay(data.result);
+                    console.log('[Frame Analysis] After updateDisplay, new total:', sessionData.totalFrames);
+                    maybeAutoSaveFrame(frameData, data.result);
+                } else {
+                    console.warn('[Frame Analysis] No face detected or analysis failed');
+                    currentEmotionData = null;
+                    document.getElementById('current-emotion').textContent = 'No Face Detected';
+                    document.getElementById('confidence-bar').style.width = '0%';
+                    document.getElementById('confidence-text').textContent = '0%';
+                }
+                
+            } catch (err) {
+                console.error('[Frame Analysis] Error:', err);
+                currentEmotionData = null;
+            }
+        }
+        
+        function drawOverlay(canvas, ctx, video) {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw bounding box if face detected
+            if (currentEmotionData && currentEmotionData.face_location) {
+                const face = currentEmotionData.face_location;
+                
+                // Mirror the coordinates for display (since video is mirrored)
+                const mirroredX = canvas.width - face.x - face.w;
+                
+                // Draw bounding box
+                ctx.strokeStyle = '#00ff00';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(mirroredX, face.y, face.w, face.h);
+                
+                // Draw emotion label above box
+                const emotion = currentEmotionData.emotion?.toUpperCase() || 'DETECTING';
+                const confidence = Math.round(parseFloat(currentEmotionData.confidence_score) * 100);
+                
+                ctx.fillStyle = '#00ff00';
+                ctx.font = 'bold 18px Inter, sans-serif';
+                ctx.fillText(`${emotion} (${confidence}%)`, mirroredX, face.y - 10);
+                
+                // Draw small processing time indicator
+                if (currentEmotionData.processingTime) {
+                    ctx.font = '12px Inter, sans-serif';
+                    ctx.fillText(`${currentEmotionData.processingTime}ms`, mirroredX, face.y + face.h + 20);
+                }
+            }
+        }
+        
+        function updateDisplay(result) {
+            currentEmotionData = result;
+            
+            // Update overlay
+            document.getElementById('current-emotion').textContent = 
+                result.emotion.charAt(0).toUpperCase() + result.emotion.slice(1);
+            
+            // Keep confidence as decimal for display consistency
+            const confidenceDecimal = parseFloat(result.confidence_score);
+            const confidencePercent = Math.round(confidenceDecimal * 100);
+            
+            // Progress bar shows percentage visually
+            document.getElementById('confidence-text').textContent = confidencePercent + '%';
+            document.getElementById('confidence-bar').style.width = confidencePercent + '%';
+            
+            // Update confidence bar color based on level
+            const bar = document.getElementById('confidence-bar');
+            if (result.confidence_level === 'High') {
+                bar.style.background = 'linear-gradient(90deg, #11998e 0%, #38ef7d 100%)';
+            } else if (result.confidence_level === 'Moderate') {
+                bar.style.background = 'linear-gradient(90deg, #f093fb 0%, #f5576c 100%)';
+            } else if (result.confidence_level === 'Low') {
+                bar.style.background = 'linear-gradient(90deg, #fa709a 0%, #fee140 100%)';
+            } else {
+                bar.style.background = 'linear-gradient(90deg, #4facfe 0%, #00f2fe 100%)';
+            }
+            
+            // Update stats - show decimal format for consistency
+            document.getElementById('stat-emotion').textContent = 
+                result.emotion.charAt(0).toUpperCase() + result.emotion.slice(1);
+            document.getElementById('stat-confidence').textContent = confidenceDecimal.toFixed(2);
+            document.getElementById('stat-level').textContent = result.confidence_level;
+            document.getElementById('stat-frames').textContent = frameCount;
+            
+            // Update emotion distribution chart
+            updateEmotionChart(result.emotion_probabilities);
+            
+            // Add to history
+            addToHistory(result);
+            
+            // Track session data
+            if (sessionStartTime) {
+                sessionData.totalFrames++;
+                sessionData.emotions[result.emotion] = (sessionData.emotions[result.emotion] || 0) + 1;
+                sessionData.confidences.push(confidenceDecimal);
+                sessionData.frameHistory.push({
+                    emotion: result.emotion,
+                    confidence_score: confidenceDecimal,
+                    confidence_level: result.confidence_level
+                });
+                // Store emotion probabilities for later
+                sessionData.emotionDistribution = result.emotion_probabilities || {};
+                console.log('[Session Data] Frame #' + sessionData.totalFrames, '- Emotion:', result.emotion, '- Confidence:', confidenceDecimal);
+            }
+        }
+        
+        function updateEmotionChart(probabilities) {
+            const container = document.getElementById('emotion-bars');
+            container.innerHTML = '';
+            
+            emotionLabels.forEach((emotion, idx) => {
+                const percent = Math.round(probabilities[idx] * 100);
+                
+                const barDiv = document.createElement('div');
+                barDiv.className = 'emotion-bar';
+                barDiv.innerHTML = `
+                    <div class="emotion-label">
+                        <span>${emotion.charAt(0).toUpperCase() + emotion.slice(1)}</span>
+                        <span>${percent}%</span>
+                    </div>
+                    <div class="bar-container">
+                        <div class="bar-fill" style="width: ${percent}%"></div>
+                    </div>
+                `;
+                
+                container.appendChild(barDiv);
+            });
+        }
+        
+        function addToHistory(result) {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString();
+            
+            detectionHistory.unshift({
+                time: timeStr,
+                emotion: result.emotion,
+                confidence: parseFloat(result.confidence_score).toFixed(2)
+            });
+            
+            // Keep only last 10 items
+            if (detectionHistory.length > 10) {
+                detectionHistory.pop();
+            }
+            
+            updateHistoryDisplay();
+        }
+        
+        function updateHistoryDisplay() {
+            const container = document.getElementById('detection-history');
+            container.innerHTML = '';
+            
+            detectionHistory.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                div.innerHTML = `
+                    <strong>${item.emotion.charAt(0).toUpperCase() + item.emotion.slice(1)}</strong>
+                    <span class="text-right">${item.confidence}</span>
+                    <div class="history-time">${item.time}</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function updateFPS() {
+            const now = Date.now();
+            const delta = now - lastTime;
+            
+            if (delta >= 1000) {
+                fps = Math.round(frameCount / (delta / 1000));
+                document.getElementById('fps-counter').textContent = `FPS: ${fps} | Analyzed: ${frameCount}`;
+                frameCount = 0;
+                lastTime = now;
+            }
+        }
+        
+        function calculateSessionSummary() {
+            const sessionDuration = sessionStartTime ? Math.round((Date.now() - sessionStartTime) / 1000) : 0;
+            const avgConfidence = sessionData.confidences.length > 0 
+                ? (sessionData.confidences.reduce((a, b) => a + b) / sessionData.confidences.length).toFixed(2)
+                : 0;
+            
+            const totalFrames = sessionData.totalFrames;
+            const emotionBreakdown = {};
+            
+            // Calculate emotion breakdown with percentages
+            for (let emotion in sessionData.emotions) {
+                const count = sessionData.emotions[emotion];
+                const percentage = totalFrames > 0 ? ((count / totalFrames) * 100).toFixed(1) : 0;
+                emotionBreakdown[emotion] = {
+                    count: count,
+                    percentage: percentage
+                };
+            }
+            
+            // Find dominant emotion
+            let dominantEmotion = 'N/A';
+            let maxCount = 0;
+            for (let emotion in emotionBreakdown) {
+                if (emotionBreakdown[emotion].count > maxCount) {
+                    maxCount = emotionBreakdown[emotion].count;
+                    dominantEmotion = emotion;
+                }
+            }
+            
+            return {
+                sessionDuration: sessionDuration,
+                totalFrames: totalFrames,
+                avgConfidence: avgConfidence,
+                dominantEmotion: dominantEmotion,
+                emotionBreakdown: emotionBreakdown
+            };
+        }
+        
+        function displaySessionSummary(summary, autoSave = false) {
+            // Create summary HTML with Save and Discard options
+            let summaryHtml = `
+                <div class="session-summary-overlay">
+                    <div class="session-summary-content">
+                        <h2>${autoSave ? '✅ Session Summary (Auto-saving...)' : '📊 Session Summary'}</h2>
+                        <div class="summary-stats">
+                            <div class="summary-stat">
+                                <span class="summary-label">Session Duration</span>
+                                <span class="summary-value">${summary.sessionDuration}s</span>
+                            </div>
+                            <div class="summary-stat">
+                                <span class="summary-label">Total Frames Analyzed</span>
+                                <span class="summary-value">${summary.totalFrames}</span>
+                            </div>
+                            <div class="summary-stat">
+                                <span class="summary-label">Average Confidence</span>
+                                <span class="summary-value">${(parseFloat(summary.avgConfidence) * 100).toFixed(1)}%</span>
+                            </div>
+                            <div class="summary-stat">
+                                <span class="summary-label">Dominant Emotion</span>
+                                <span class="summary-value emotion-highlight">${summary.dominantEmotion.toUpperCase()}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="emotion-breakdown">
+                            <h3>Emotion Breakdown</h3>
+                            ${Object.entries(summary.emotionBreakdown).map(([emotion, data]) => `
+                                <div class="breakdown-item">
+                                    <div class="breakdown-label">${emotion.charAt(0).toUpperCase() + emotion.slice(1)}</div>
+                                    <div class="breakdown-bar">
+                                        <div class="breakdown-fill" style="width: ${data.percentage}%"></div>
+                                    </div>
+                                    <div class="breakdown-percent">${data.count} (${data.percentage}%)</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        
+                        <div class="summary-actions" style="display: flex; gap: 10px; margin-top: 20px;">
+                            <button class="btn btn-primary" id="save-session-btn" onclick="manualSaveSession()" style="flex: 1;">
+                                <i class="fas fa-save"></i> Save to Database
+                            </button>
+                            <button class="btn btn-secondary" id="close-session-btn" onclick="discardSession()" style="flex: 1;">
+                                <i class="fas fa-times"></i> Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Remove existing summary if any
+            const existingSummary = document.querySelector('.session-summary-overlay');
+            if (existingSummary) {
+                existingSummary.remove();
+            }
+            
+            // Insert summary into document
+            document.body.insertAdjacentHTML('beforeend', summaryHtml);
+            
+            // Auto-save if requested
+            if (autoSave) {
+                setTimeout(() => {
+                    autoSaveSessionToDatabase();
+                }, 500);
+            }
+        }
+        
+        async function manualSaveSession() {
+            console.log('[Manual Save] User clicked save button');
+            const btn = document.getElementById('save-session-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            }
+            
+            await autoSaveSessionToDatabase();
+            
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> Save to Database';
+            }
+        }
+        
+        async function autoSaveSessionToDatabase() {
+            // Validate that we have frames to save
+            if (!sessionData.frameHistory || sessionData.frameHistory.length === 0) {
+                console.warn('[Session Save] No face frames detected during session. Session not saved.');
+                showAlert('⚠️ No face frames detected during session. Session not saved.', 'warning');
+                return;
+            }
+            
+            const candidateName = document.getElementById('candidate-name').value || 'Live Session';
+            const summary = calculateSessionSummary();
+            
+            console.log('[Session Save] Starting session save...', {
+                candidate: candidateName,
+                frames: sessionData.frameHistory.length,
+                duration: summary.sessionDuration,
+                totalFrames: summary.totalFrames
+            });
+            
+            try {
+                const payloadData = {
+                    candidate_name: candidateName,
+                    session_duration: summary.sessionDuration,
+                    total_frames: sessionData.totalFrames,
+                    frames: sessionData.frameHistory,
+                    emotion_breakdown: summary.emotionBreakdown,
+                    avg_confidence: parseFloat(summary.avgConfidence)
+                };
+                
+                console.log('[Session Save] Payload prepared:', {
+                    total_frames: payloadData.total_frames,
+                    frame_count: payloadData.frames.length,
+                    emotion_breakdown: payloadData.emotion_breakdown,
+                    avg_confidence: payloadData.avg_confidence
+                });
+                
+                const response = await fetch(`${API_BASE}/api/v1/analyze/live-session/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payloadData)
+                });
+                
+                const data = await response.json();
+                
+                console.log('[Session Save] Server response:', {
+                    status: response.status,
+                    success: data.success,
+                    sessionId: data.session_id,
+                    error: data.error
+                });
+                
+                if (response.ok && data.success) {
+                    // Update UI to show save was successful
+                    const heading = document.querySelector('.session-summary-content h2');
+                    if (heading) {
+                        heading.textContent = '✅ Session Saved Successfully!';
+                        heading.style.color = '#10b981';
+                    }
+                    const saveBtn = document.getElementById('save-session-btn');
+                    const closeBtn = document.getElementById('close-session-btn');
+                    if (saveBtn) {
+                        saveBtn.style.display = 'none';
+                    }
+                    if (closeBtn) {
+                        closeBtn.innerHTML = '✓ Close & Back to App';
+                        closeBtn.onclick = () => {
+                            discardSession();
+                            // Redirect to main app after saving
+                            setTimeout(() => {
+                                window.location.href = '/app/';
+                            }, 500);
+                        };
+                    }
+                    console.log('[Session Save] Session saved successfully with ID:', data.session_id);
+                    showAlert(`✅ Session saved successfully! (ID: ${data.session_id})\n📊 View it in Analysis History on the main app.`, 'success');
+                } else {
+                    // Handle both 'error' and 'message' fields from backend
+                    const errorMsg = data.error || data.message || (data.success === false ? 'Failed to save session' : 'Unknown error');
+                    console.error('[Session Save] Save failed:', errorMsg);
+                    showAlert('❌ Failed to save session: ' + errorMsg, 'error');
+                    
+                    // Provide manual save option
+                    const heading = document.querySelector('.session-summary-content h2');
+                    if (heading) {
+                        heading.textContent = '⚠️ Auto-save Failed - Try Manual Save';
+                        heading.style.color = '#f59e0b';
+                    }
+                }
+            } catch (error) {
+                console.error('[Session Save] Exception occurred:', error);
+                showAlert('❌ Error saving session: ' + error.message, 'error');
+                
+                // Provide manual save option
+                const heading = document.querySelector('.session-summary-content h2');
+                if (heading) {
+                    heading.textContent = '⚠️ Connection Error - Try Manual Save';
+                    heading.style.color = '#f59e0b';
+                }
+            }
+        }
+        
+        function discardSession() {
+            // Remove summary overlay
+            const summaryOverlay = document.querySelector('.session-summary-overlay');
+            if (summaryOverlay) {
+                summaryOverlay.remove();
+            }
+            
+            // Reset session data
+            sessionStartTime = null;
+            sessionData = {
+                totalFrames: 0,
+                emotions: {},
+                confidences: [],
+                frameHistory: []
+            };
+        }
+
+        async function persistLiveResult(frameData, emotionData, showSuccessAlert = false) {
+            const candidateName = document.getElementById('candidate-name').value || 'Live Session';
+
+            const response = await fetch(`${API_BASE}/api/live/save`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    frame: frameData,
+                    candidate_name: candidateName,
+                    emotion_data: emotionData
+                })
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                if (showSuccessAlert) {
+                    showAlert('Snapshot saved successfully! Analysis ID: ' + data.analysis_id, 'success');
+                }
+                return true;
+            }
+
+            if (showSuccessAlert) {
+                showAlert('Failed to save snapshot', 'error');
+            }
+            return false;
+        }
+
+        function maybeAutoSaveFrame(frameData, emotionData) {
+            const now = Date.now();
+            if (autoSaveInFlight || (now - lastAutoSaveAt) < AUTO_SAVE_INTERVAL_MS) {
+                return;
+            }
+
+            // Throttle autosave attempts even when a request fails.
+            lastAutoSaveAt = now;
+            autoSaveInFlight = true;
+
+            persistLiveResult(frameData, emotionData).catch((err) => {
+                console.warn('Auto-save failed:', err);
+            }).finally(() => {
+                autoSaveInFlight = false;
+            });
+        }
+        
+        async function saveSnapshot() {
+            if (!currentEmotionData) {
+                showAlert('No analysis data to save. Please wait for a detection.', 'error');
+                return;
+            }
+            
+            const video = document.getElementById('webcam');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            
+            const frameData = canvas.toDataURL('image/jpeg', 0.9);
+            
+            try {
+                const saved = await persistLiveResult(frameData, currentEmotionData, true);
+                if (saved) {
+                    lastAutoSaveAt = Date.now();
+                }
+            } catch (err) {
+                showAlert('Error saving snapshot: ' + err.message, 'error');
+            }
+        }
+        
+        function showAlert(message, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            alertDiv.style.position = 'fixed';
+            alertDiv.style.top = '20px';
+            alertDiv.style.right = '20px';
+            alertDiv.style.zIndex = '9999';
+            alertDiv.style.maxWidth = '400px';
+            
+            document.body.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 5000);
+        }
+        
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        });
+    </script>
+</body>
+</html>
